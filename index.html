@@ -3761,7 +3761,7 @@ function renderPlantSuggestions(plants){
   if((CONFIG.WORKER_URL || CONFIG.PERENUAL_KEY) && !(plants[0]&&plants[0]._catalog)){
     plants.forEach((p,idx)=>{
       const sci = (p.scientific_name||[])[0]||'';
-      checkNative(p.common_name).then(isNative=>{
+      checkNative(p.common_name, sci).then(isNative=>{
         if(!isNative) return;
         const el = document.getElementById('native-'+idx);
         if(el) el.innerHTML = '<span class="plant-trait-badge native-badge">🌿 Native</span>';
@@ -3773,15 +3773,21 @@ function renderPlantSuggestions(plants){
 }
 
 // ── Layer 3: USDA PLANTS native validation ────────────────────────────────────
-async function checkNative(commonName){
+// USDA's old /api/plants address is gone, and its new service refuses calls from
+// other websites, so the Worker asks USDA for us (GET /native?sci=&common=).
+// true = native to the lower 48 (USDA status N only); false = introduced or mixed; null = unknown.
+const _nativeCache = {};
+async function checkNative(commonName, sci){
+  if(!CONFIG.WORKER_URL) return null;
+  const key = ((sci||'') + '|' + (commonName||'')).toLowerCase();
+  if(key in _nativeCache) return _nativeCache[key];
   try {
     const resp = await fetch(
-      `https://plants.sc.egov.usda.gov/api/plants?filter%5BCommon_Name%5D%5Bvalue%5D=${encodeURIComponent(commonName)}&filter%5BCommon_Name%5D%5Boperator%5D=CONTAINS&fields=Common_Name,Native_Status_Code`
+      `${CONFIG.WORKER_URL.replace(/\/$/, '')}/native?sci=${encodeURIComponent(sci||'')}&common=${encodeURIComponent(commonName||'')}`
     );
     if(!resp.ok) return null;
     const data = await resp.json();
-    const match = (data.data||[])[0];
-    return match?.Native_Status_Code?.startsWith('N') || false;
+    return (_nativeCache[key] = data.native === true);
   } catch(e){ return null; }
 }
 
