@@ -631,6 +631,7 @@ body[data-print-mode=paper] .pb-qr-corner{ opacity:.25!important }
 <meta property="og:url" content="https://app.foxfield.studio/">
 <meta property="og:image" content="https://foxfield.studio/foxmark-amber.png">
 <meta name="twitter:card" content="summary">
+<style>.gw-rain24{margin-top:10px;font-size:13px;line-height:1.45;color:var(--text,#e8e2d0)}.gw-rain24 b{margin:0 4px}.gw-rain24-tip{display:block;opacity:.85}.gw-rain24-src{display:block;font-size:11px;opacity:.6;margin-top:2px}</style>
 </head>
 <!-- B1: Plant scanner library -->
 <body data-theme="dark">
@@ -3838,7 +3839,8 @@ async function fetchClimate(){
   const state = z.state || 'XX';
   const month = new Date().getMonth() + 1;
   const cacheKey = zone + '_' + state + '_' + month;
-  if(_climateCache[cacheKey]){ renderClimate(_climateCache[cacheKey]); return; }
+  const zip5 = ((typeof formData==='function'?formData():{}).zip||'').trim().slice(0,5);
+  if(_climateCache[cacheKey] && _climateCache[cacheKey]._zip === zip5){ renderClimate(_climateCache[cacheKey]); return; }
   if(!CONFIG.WORKER_URL) return;
   try {
     const coords = zipToLatLon();
@@ -3847,9 +3849,39 @@ async function fetchClimate(){
     const resp = await fetch(url);
     if(!resp.ok) return;
     const data = await resp.json();
+    data._zip = zip5;
     _climateCache[cacheKey] = data;
     renderClimate(data);
+    if(/^\d{5}$/.test(zip5)) fetchLocalConditions(zip5, data);
   } catch(e){ console.warn('Climate fetch:', e.message); }
+}
+
+// Local conditions by ZIP: frost dates and yearly rain from the nearest NOAA station, rain in the last 24 hours from the NWS
+async function fetchLocalConditions(zip5, data){
+  try{
+    const r = await fetch(`${CONFIG.WORKER_URL.replace(/\/$/,'')}/local?zip=${zip5}`);
+    if(!r.ok) return;
+    const L = await r.json();
+    if(!L || L.error || data._zip !== zip5) return;
+    const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const toDate = md => { const p=String(md||'').split(' '), m=MON.indexOf(p[0]); return m<0?null:new Date(2026,m,+p[1]); };
+    const nice = st => String(st||'').replace(/, [A-Z]{2} US$/,'').split(' ').map(w=>/\d/.test(w)?w.toUpperCase():w.charAt(0)+w.slice(1).toLowerCase()).join(' ');
+    if(L.frost && L.frost.last){
+      data.lastFrost = L.frost.last; data.firstFrost = L.frost.first;
+      const a=toDate(L.frost.last), b=toDate(L.frost.first);
+      if(a&&b) data.seasonDays = Math.round((b-a)/86400000);
+      data.frostStation = nice(L.frost.station) + (L.frost.miles!=null?` (${L.frost.miles} mi)`:'');
+    }
+    if(L.rainNormal && L.rainNormal.inches && data.monthly && data.annualRainInches){
+      const k = L.rainNormal.inches / data.annualRainInches;
+      data.monthly = data.monthly.map(m=>Object.assign({},m,{inches:Math.round(m.inches*k*10)/10}));
+      if(data.currentMonth) data.currentMonth = Object.assign({}, data.currentMonth, {inches:Math.round(data.currentMonth.inches*k*10)/10});
+      data.annualRainInches = L.rainNormal.inches;
+    }
+    if(L.rain24) data.rain24 = L.rain24;
+    data._local = true;
+    renderClimate(data);
+  }catch(e){}
 }
 
 function renderClimate(data){
@@ -3873,6 +3905,19 @@ function renderClimate(data){
       return `<div class="gw-bar${isCurrent?' current':''}" style="height:${h}px" title="${m.month}: ${m.inches}&quot;"><span class="gw-bar-label">${m.month.slice(0,1)}</span></div>`;
     }).join('');
   }
+  const src = win.querySelector('.gw-source');
+  if(src) src.textContent = data.frostStation ? 'NOAA 1991–2020 · ' + data.frostStation : 'NOAA 1991–2020 · zone average';
+  let r24 = document.getElementById('gwRain24');
+  if(data.rain24 && data.rain24.reliable){
+    if(!r24){ r24 = document.createElement('div'); r24.id='gwRain24'; r24.className='gw-rain24'; const rain=win.querySelector('.gw-rain'); if(rain) rain.parentNode.insertBefore(r24, rain.nextSibling); }
+    const inch = data.rain24.inches;
+    const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], now=new Date();
+    const dOf=md=>{const p=String(md||'').split(' '),m=MON.indexOf(p[0]);return m<0?null:new Date(now.getFullYear(),m,+p[1]);};
+    const lf=dOf(data.lastFrost), ff=dOf(data.firstFrost), growing=lf&&ff&&now>=lf&&now<=ff;
+    const tipTxt = !growing ? (inch>=0.1 ? 'Rain did the work. Nothing to water today.' : 'Dormant season. On a mild, dry day, new trees and evergreens still appreciate a drink.')
+      : (inch>=0.5 ? 'A good soaking. Most beds can skip watering today.' : (inch>=0.1 ? 'A light rain. Check the soil before watering.' : 'Little or no rain. New plantings will want water.'));
+    r24.innerHTML = `<span class="gw-label">Rain, last 24h</span> <b>${inch.toFixed(2)}"</b> <span class="gw-rain24-tip">${tipTxt}</span><span class="gw-rain24-src">NWS · ${String(data.rain24.station||'').replace(/[<>&"]/g,'')}</span>`;
+  } else if(r24){ r24.remove(); }
   const zm = document.getElementById('zoneMeta');
   if(zm && data.lastFrost && data.lastFrost !== '—'){
     zm.textContent = `Zone ${data.zone} · ${data.lastFrost}–${data.firstFrost} · ${data.annualRainInches}" avg rain`;
