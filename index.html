@@ -406,7 +406,7 @@ body[data-print-mode=paper] .pb-qr-corner{ opacity:.25!important }
 .gw-stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center}
 .gw-label{display:block;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin-bottom:4px}
 .gw-val{display:block;font-size:12px;font-weight:700;color:var(--ink)}
-.gw-rain{margin-top:2px}
+.gw-rain{margin-top:2px;padding-bottom:18px}
 .gw-rain-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
 .gw-rain-now{font-size:11px;font-weight:700;color:var(--accent2)}
 .gw-bars{display:flex;align-items:flex-end;gap:3px;height:36px}
@@ -3877,6 +3877,11 @@ async function fetchLocalConditions(zip5, data){
       data.monthly = data.monthly.map(m=>Object.assign({},m,{inches:Math.round(m.inches*k*10)/10}));
       if(data.currentMonth) data.currentMonth = Object.assign({}, data.currentMonth, {inches:Math.round(data.currentMonth.inches*k*10)/10});
       data.annualRainInches = L.rainNormal.inches;
+    }
+    if(Array.isArray(L.rainMonthly) && L.rainMonthly.length===12 && data.monthly && data.monthly.length===12){
+      data.monthly = data.monthly.map((m,i)=>Object.assign({},m,{inches:Math.round(L.rainMonthly[i]*10)/10}));
+      if(data.currentMonth && data.currentMonth.number) data.currentMonth = Object.assign({}, data.currentMonth, {inches:Math.round(L.rainMonthly[data.currentMonth.number-1]*10)/10});
+      data.rainMonthlyStation = true;
     }
     if(L.rain24) data.rain24 = L.rain24;
     if(L.soil) data.soil = L.soil;
