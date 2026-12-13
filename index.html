@@ -620,7 +620,7 @@ body[data-print-mode=paper] .pb-qr-corner{ opacity:.25!important }
 </style>
 <!-- C1: Analytics — GA4 (G-NFMZDY1SL0), disclosed in Privacy Policy §2/§5 -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-NFMZDY1SL0"></script>
-<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-NFMZDY1SL0');</script>
+<script>(function(){try{var q=new URLSearchParams(location.search).get('notrack');if(q==='1')localStorage.setItem('ffNotrack','1');if(q==='0')localStorage.removeItem('ffNotrack');if(localStorage.getItem('ffNotrack')==='1')window['ga-disable-G-NFMZDY1SL0']=true;}catch(e){}})();window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-NFMZDY1SL0');</script>
 <link rel="canonical" href="https://app.foxfield.studio/">
 <link rel="icon" type="image/png" href="https://foxfield.studio/foxmark-amber.png">
 <link rel="apple-touch-icon" href="https://foxfield.studio/foxmark-amber.png">
@@ -2962,6 +2962,7 @@ function openPaidBrief(){
     return;
   }
   const d=formData(), z=zdata();
+  try{ if(window.gtag) gtag('event','brief_created',{role:document.body.dataset.role||'homeowner',zone:z.z||''}); }catch(e){}
   const month=new Date().getMonth()+1;
   const clim=_climateCache[z.z+'_'+(z.state||'XX')+'_'+month];
   const _briefDate=new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
@@ -3224,11 +3225,13 @@ function openPaidBrief(){
 function printBriefDigital(){
   // Digital PDF — dark header preserved via print-color-adjust
   document.body.removeAttribute('data-print-mode');
+  try{ if(window.gtag) gtag('event','brief_print',{mode:'digital',role:document.body.dataset.role||'homeowner'}); }catch(e){}
   setTimeout(()=>window.print(), 80);
 }
 function printBriefPaper(){
   // Paper print — light header, ink-conservative
   document.body.setAttribute('data-print-mode','paper');
+  try{ if(window.gtag) gtag('event','brief_print',{mode:'paper',role:document.body.dataset.role||'homeowner'}); }catch(e){}
   setTimeout(()=>{
     window.print();
     setTimeout(()=>document.body.removeAttribute('data-print-mode'), 500);
@@ -3489,6 +3492,7 @@ function openHandoffModal(){
   ];
   const el=$('#modal-summary-rows');
   if(el)el.innerHTML=rows.map(r=>`<div class="modal-row"><b>${r[0]}</b><span>${r[1]}</span></div>`).join('');
+  try{ if(window.gtag) gtag('event','contractor_handoff_open',{trades:String(d.pros||'').split(',').filter(x=>x.trim()).length,role:document.body.dataset.role||'homeowner'}); }catch(e){}
   const m=$('#handoffModal');if(m)m.classList.add('open');
   document.addEventListener('keydown',_modalEsc);
 }
