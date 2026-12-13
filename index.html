@@ -3275,7 +3275,7 @@ Estimated zone: ${z.z} — ${z.meta}
 Growing window: ${clim?.lastFrost||'—'} → ${clim?.firstFrost||'—'} (${clim?.seasonDays||'—'} days)
 Current month avg rainfall: ${clim?.currentMonth?.inches||'—'}" (${clim?.currentMonth?.name||'—'})
 Annual avg rainfall: ${clim?.annualRainInches||'—'}"
-Front orientation: ${directionLabel()}
+${clim?.soil?`Typical soil near this ZIP (USDA NRCS): ${[clim.soil.texture,clim.soil.series?clim.soil.series+' series':'',clim.soil.drainage?String(clim.soil.drainage).toLowerCase():'',clim.soil.ph!=null?'pH '+clim.soil.ph:''].filter(Boolean).join(' · ')}. Confirm with a soil test at the site.\n`:''}${clim?.drought&&/^D[1-4]$/.test(clim.drought.level)?`Drought: ${({D1:'moderate',D2:'severe',D3:'extreme',D4:'exceptional'})[clim.drought.level]} drought in ${clim.drought.county||'this county'} (U.S. Drought Monitor, ${clim.drought.mapDate}). Drought data courtesy of NDMC, via droughtmonitor.unl.edu.\n`:''}Front orientation: ${directionLabel()}
 Regional references: ${z.dbs.join(', ')}
 Orientation guidance: ${dir?((DIR_INFO[dir][lang]||DIR_INFO[dir].en)[1]):'—'}
 
@@ -3879,6 +3879,8 @@ async function fetchLocalConditions(zip5, data){
       data.annualRainInches = L.rainNormal.inches;
     }
     if(L.rain24) data.rain24 = L.rain24;
+    if(L.soil) data.soil = L.soil;
+    if(L.drought) data.drought = L.drought;
     data._local = true;
     renderClimate(data);
   }catch(e){}
